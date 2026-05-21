@@ -31,6 +31,10 @@ def debug_pre_consume(script_path, pdf_path):
     # We pass the temporary copy.
     command = [script_path, temp_pdf_path]
     
+    # Simulate Paperless-ngx environment variables just in case
+    env = os.environ.copy()
+    env['DOCUMENT_SOURCE_PATH'] = temp_pdf_path
+    
     # Override paths for local testing
     env['PRECONSUME_QUARANTINE_DIR'] = 'export/.quarantine'
     env['PRECONSUME_ORIGINALS_DIR'] = 'export/originals'
@@ -39,6 +43,12 @@ def debug_pre_consume(script_path, pdf_path):
     
     os.makedirs('export/.quarantine', exist_ok=True)
     os.makedirs('export/originals', exist_ok=True)
+    
+    # Clear old debug logs before running
+    if os.path.exists('export/preconsume.log'):
+        os.remove('export/preconsume.log')
+    if os.path.exists('export/preconsume-debug.log'):
+        os.remove('export/preconsume-debug.log')
 
     try:
         print(f"Executing: {' '.join(command)}\n")

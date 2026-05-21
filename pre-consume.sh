@@ -65,13 +65,22 @@ for cmd in pdfinfo pdftocairo ocrmypdf pdftotext file stat mv cp head grep; do
   fi
 done
 
-debug "START" "initial size=$(stat -c%s "$FILE" 2>/dev/null || echo 0) mime=$(file -b --mime-type "$FILE" 2>/dev/null || echo unknown)"
+get_file_size() {
+  if stat -c%s "$1" >/dev/null 2>&1; then
+    stat -c%s "$1"
+  else
+    # Fallback for macOS/BSD stat
+    stat -f%z "$1" 2>/dev/null || echo 0
+  fi
+}
+
+debug "START" "initial size=$(get_file_size "$FILE") mime=$(file -b --mime-type "$FILE" 2>/dev/null || echo unknown)"
 
 # Wait for stable non-zero size to avoid placeholder writes
 prev_size=-1
 stable=0
 for i in 1 2 3 4 5; do
-  size=$(stat -c%s "$FILE" 2>/dev/null || echo 0)
+  size=$(get_file_size "$FILE")
   debug "SIZE_CHECK" "iter=$i size=$size prev=$prev_size stable=$stable"
   if [ "$size" -eq "$prev_size" ] && [ "$size" -ne 0 ]; then
     stable=$((stable+1))
@@ -111,10 +120,18 @@ fi
 # Run ocrmypdf with a valid verbosity value and capture exit code
 debug "OCR" "running ocrmypdf on ${PROCESS_FILE}"
 # Use -v 1 to avoid versions that expect an int after -v/--verbose
-ocrmypdf --force-ocr --output-type pdf -v 1 "$PROCESS_FILE" "$TMP_OUT" 2>>"$DEBUG_LOG" || OCR_EXIT=$?
+# Optimizations: --skip-text (faster), --fast-web-view 0 (Paperless handles this), --jobs 2 (limit CPU), --deskew (straighten)
+ocrmypdf \
+  --skip-text \
+  --fast-web-view 0 \
+  --jobs 2 \
+  --deskew \
+  --output-type pdf \
+  -v 1 \
+  "$PROCESS_FILE" "$TMP_OUT" 2>>"$DEBUG_LOG" || OCR_EXIT=$?
 # Fallback if it succeeds (|| doesn't trigger)
 OCR_EXIT=${OCR_EXIT:-0}
-debug "OCR_EXIT" "code=$OCR_EXIT tmp_out_size=$(stat -c%s "$TMP_OUT" 2>/dev/null || echo 0)"
+debug "OCR_EXIT" "code=$OCR_EXIT tmp_out_size=$(get_file_size "$TMP_OUT")"
 
 # Map exit codes to reasons
 case "$OCR_EXIT" in
