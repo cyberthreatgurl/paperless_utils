@@ -165,14 +165,15 @@ fi
 
 # Final output validation and atomic replacement
 if [ -s "$TMP_OUT" ]; then
-  # Replace original file atomically
-  if ! mv -f "$TMP_OUT" "$FILE" 2>>"$DEBUG_LOG"; then
-    cp -f "$TMP_OUT" "$FILE" 2>>"$DEBUG_LOG"
+  # Replace original file content without changing inode or permissions (crucial for Docker bind mounts)
+  if cat "$TMP_OUT" > "$FILE" 2>>"$DEBUG_LOG"; then
+    debug "REPLACE" "replaced original with OCR output tmp_out_size=$(get_file_size "$TMP_OUT")"
+    echo "PRECONSUME_REPAIRED $FILENAME"
+    log "OK" "passed and replaced"
+    exit 0
+  else
+    quarantine_and_exit "failed to overwrite original file contents"
   fi
-  debug "REPLACE" "replaced original with OCR output"
-  echo "PRECONSUME_REPAIRED $FILENAME"
-  log "OK" "passed and replaced"
-  exit 0
 else
   quarantine_and_exit "final output missing after OCR"
 fi
