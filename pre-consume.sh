@@ -41,10 +41,8 @@ quarantine_and_exit() {
   local reason="$1"
   mkdir -p "$QUARANTINE_DIR"
   local dest="$QUARANTINE_DIR/${FILENAME%.pdf}.invalid.pdf"
-  # try move, fallback to copy
-  if ! mv -- "$FILE" "$dest" 2>/dev/null; then
-    cp -- "$FILE" "$dest" 2>/dev/null || true
-  fi
+  # purely copy the file so paperless doesn't say "File not found" when it cleans up
+  cp -- "$FILE" "$dest" 2>/dev/null || true
   echo "PRECONSUME_QUARANTINE $FILENAME"
   log "QUARANTINE" "$reason"
   debug "QUARANTINE" "$reason"

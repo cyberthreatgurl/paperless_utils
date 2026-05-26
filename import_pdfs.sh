@@ -66,16 +66,30 @@ for file in "${pdf_files[@]}"; do
     ext="${filename##*.}"
 
     target="$DEST_DIR/$filename"
+    skip_file=false
 
     # Handle duplicate filenames in the destination folder
     while [ -e "$target" ]; do
+        # Compare hashes to cleanly ignore identical duplicates
+        hash_src=$(shasum -a 256 "$file" | awk '{print $1}')
+        hash_dst=$(shasum -a 256 "$target" | awk '{print $1}')
+        
+        if [ "$hash_src" = "$hash_dst" ]; then
+            skip_file=true
+            break
+        fi
+
         # Generate a random 3-digit number (000-999)
         rand=$(printf "%03d" $((RANDOM % 1000)))
         target="$DEST_DIR/${base}-${rand}.${ext}"
     done
 
-    # COPY the file (using 'cat' instead of 'cp' to avoid macOS extended attribute errors across filesystems)
-    cat "$file" > "$target"
+    if [ "$skip_file" = false ]; then
+        # COPY the file to a .tmp file first, then atomic move to the final target
+        # This prevents Paperless from trying to process an incomplete file.
+        cat "$file" > "$target.tmp"
+        mv "$target.tmp" "$target"
+    fi
     
     count=$((count + 1))
     
